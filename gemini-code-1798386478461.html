@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mes sites sur GitHub</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem;
+    }
+    header {
+      max-width: 1100px;
+      margin: 0 auto 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    input, select {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.95rem;
+    }
+    .grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.45;
+      flex: 1;
+    }
+    .meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .actions {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .actions a {
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 0.45rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .actions a.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: transparent;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0;">Mes projets Web</h1>
+      <small id="status" style="color:var(--muted);">Chargement…</small>
+    </div>
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <input id="search" type="search" placeholder="Filtrer par nom ou mot-clé…" />
+      <select id="filter">
+        <option value="all">Tous les dépôts</option>
+        <option value="live">Avec lien de site (homepage)</option>
+      </select>
+    </div>
+  </header>
+
+  <main id="grid" class="grid"></main>
+
+  <script>
+    const USERNAME = "VOTRE_PSEUDO"; // Remplacez par votre pseudo GitHub
+    const grid = document.getElementById("grid");
+    const status = document.getElementById("status");
+    const searchInput = document.getElementById("search");
+    const filterSelect = document.getElementById("filter");
+
+    let repos = [];
+
+    function normalizeUrl(url) {
+      if (!url) return null;
+      return url.startsWith("http") ? url : `https://${url}`;
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const mode = filterSelect.value;
+
+      const filtered = repos.filter((repo) => {
+        const matchesText =
+          repo.name.toLowerCase().includes(q) ||
+          (repo.description || "").toLowerCase().includes(q);
+        const matchesLive = mode === "all" || Boolean(repo.homepage);
+        return matchesText && matchesLive;
+      });
+
+      grid.innerHTML = filtered.map((repo) => {
+        const liveUrl = normalizeUrl(repo.homepage);
+        const updated = new Date(repo.pushed_at).toLocaleDateString("fr-FR");
+        return `
+          <article class="card">
+            <h2>${repo.name}</h2>
+            <p>${repo.description || "Aucune description."}</p>
+            <div class="meta">
+              <span>${repo.language || "Web"}</span>
+              <span>MAJ : ${updated}</span>
+            </div>
+            <div class="actions">
+              ${liveUrl ? `<a class="primary" href="${liveUrl}" target="_blank" rel="noopener">Voir le site</a>` : ""}
+              <a href="${repo.html_url}" target="_blank" rel="noopener">Repo</a>
+              <a href="${repo.html_url}/issues" target="_blank" rel="noopener">Issues (${repo.open_issues_count})</a>
+            </div>
+          </article>
+        `;
+      }).join("") || "<p>Aucun dépôt correspondant.</p>";
+    }
+
+    async function loadRepos() {
+      try {
+        const res = await fetch(
+          `https://api.github.com/users/${USERNAME}/repos?per_page=100&sort=updated`
+        );
+        if (!res.ok) throw new Error(`Erreur HTTP ${res.status}`);
+        const data = await res.json();
+        repos = data.filter((r) => !r.fork && !r.archived);
+        status.textContent = `${repos.length} dépôts actifs chargés pour @${USERNAME}`;
+        render();
+      } catch (err) {
+        status.textContent = `Impossible de charger les dépôts (${err.message}).`;
+      }
+    }
+
+    searchInput.addEventListener("input", render);
+    filterSelect.addEventListener("change", render);
+    loadRepos();
+  </script>
+</body>
+</html>
